@@ -1,0 +1,11 @@
+id:0,name:sasha,age:198,is_student:True
+id:0,name:sasha_0,age:0,is_student:True
+id:1,name:sasha_1,age:1,is_student:True
+id:2,name:sasha_2,age:2,is_student:True
+id:3,name:sasha_3,age:3,is_student:True
+id:4,name:sasha_4,age:4,is_student:True
+id:5,name:sasha_5,age:5,is_student:True
+id:6,name:sasha_6,age:6,is_student:True
+id:7,name:sasha_7,age:7,is_student:True
+id:8,name:sasha_8,age:8,is_student:True
+id:9,name:sasha_9,age:9,is_student:True
