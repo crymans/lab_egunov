@@ -1,244 +1,512 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+"""
+Лабораторная работа №15 "Бинарные файлы"
+Вариант: 1.1 (Удаление нулевых, Вставка после кратных трём)
+Автор: [Ваше имя]
+Группа: [Ваша группа]
+Дата: [Дата выполнения]
+
+Программа для работы с бинарными файлами из целых 32-битных чисел.
+Включает 3 независимые подпрограммы:
+1. Удаление всех нулевых элементов (вариант 1)
+2. Вставка удвоенных значений после элементов, кратных трём (вариант 1)
+3. Сортировка файла методом пузырька (из л/р 11)
+
+ВАЖНО: Файлы в память целиком не читаются, обработка поэлементно.
+"""
 
 import struct
 import os
 import sys
 
-def write_numbers_to_file(filename):
-    """Запись чисел в файл (если файл существует - перезаписывать)"""
-    print(f"\nВвод чисел для файла '{filename}'")
-    print("Вводите целые числа по одному, 'end' для завершения:")
-    
-    numbers = []
-    while True:
-        value = input("Число: ").strip()
-        if value.lower() == 'end':
-            break
-        try:
-            numbers.append(int(value))
-        except ValueError:
-            print("Ошибка! Введите целое число или 'end'")
-    
-    # Запись в бинарный файл
-    with open(filename, 'wb') as f:
-        for num in numbers:
-            # 32-битное целое число (4 байта)
-            f.write(struct.pack('i', num))
-    
-    print(f"Записано {len(numbers)} чисел в файл '{filename}'")
-    return numbers
+def print_menu():
+    """Вывод главного меню программы"""
+    print("\n" + "="*60)
+    print("Лабораторная работа №15 'Бинарные файлы'")
+    print("Вариант: 1.1 (Удаление нулевых, Вставка после кратных трём)")
+    print("="*60)
+    print("1. Задание 1: Удаление всех нулевых элементов (один проход)")
+    print("2. Задание 2: Вставка удвоенных значений после кратных трём")
+    print("3. Задание 3: Сортировка файла методом пузырька")
+    print("4. Просмотр содержимого файла")
+    print("5. Выход")
+    print("="*60)
 
-def read_numbers_from_file(filename):
-    """Чтение чисел из файла"""
+def input_numbers_to_file(filename, require_input=False):
+    """
+    Запись чисел в бинарный файл.
+    Если файл существует и не пустой И не требуется обязательный ввод - используем существующие данные
+    Если require_input=True или файл пустой/не существует - запрашиваем ввод
+    Возвращает True если файл содержит данные (старые или новые)
+    """
+    # Проверяем, существует ли файл и не пустой ли он
+    file_exists = os.path.exists(filename)
+    file_not_empty = False
+    
+    if file_exists:
+        try:
+            with open(filename, 'rb') as f:
+                # Проверяем, есть ли данные в файле
+                data = f.read(4)  # Читаем первый элемент
+                file_not_empty = bool(data)
+        except:
+            file_not_empty = False
+    
+    # Если файл существует, не пустой и не требуется обязательный ввод - используем существующие данные
+    if file_exists and file_not_empty and not require_input:
+        print(f"\nФайл '{filename}' уже содержит данные.")
+        choice = input("Использовать существующие данные? (y/n): ").strip().lower()
+        if choice == 'y' or choice == 'д':  # Поддержка русского и английского
+            print("Используем существующие данные из файла.")
+            return True  # Файл уже содержит данные
+    
+    # В противном случае запрашиваем ввод новых данных
+    print("\n" + "-"*40)
+    print("ВВОД ДАННЫХ В ФАЙЛ")
+    print("-"*40)
+    
+    while True:
+        try:
+            numbers_input = input("Введите целые числа через пробел: ").strip()
+            if not numbers_input:
+                print("Ошибка: ввод не может быть пустым!")
+                continue
+                
+            numbers = list(map(int, numbers_input.split()))
+            break
+        except ValueError:
+            print("Ошибка: вводите только целые числа!")
+        except KeyboardInterrupt:
+            print("\nВвод отменен.")
+            return False
+    
+    # Запись чисел в бинарный файл
+    try:
+        with open(filename, 'wb') as f:
+            for num in numbers:
+                # Упаковка 32-битного целого числа
+                f.write(struct.pack('i', num))
+        
+        print(f"✓ Файл '{filename}' успешно создан/перезаписан.")
+        print(f"✓ Записано чисел: {len(numbers)}")
+        print(f"✓ Введенные числа: {numbers}")
+        return True
+    except Exception as e:
+        print(f"✗ Ошибка при записи файла: {e}")
+        return False
+
+def print_file_contents(filename, description="Содержимое файла"):
+    """
+    Печать содержимого бинарного файла.
+    НЕ хранит данные в памяти, выводит по мере чтения.
+    Возвращает количество элементов в файле.
+    """
+    print(f"\n{'='*40}")
+    print(description)
+    print('='*40)
+    
     if not os.path.exists(filename):
         print(f"Файл '{filename}' не существует!")
-        return []
+        return 0
     
-    numbers = []
-    with open(filename, 'rb') as f:
-        while True:
-            data = f.read(4)  # 4 байта для 32-битного int
-            if not data:
-                break
-            if len(data) == 4:
-                numbers.append(struct.unpack('i', data)[0])
-    
-    return numbers
-
-def print_numbers(numbers, title="Содержимое файла"):
-    """Вывод чисел на экран"""
-    print(f"\n{title}:")
-    if not numbers:
-        print("Файл пуст")
-        return
-    
-    for i, num in enumerate(numbers, 1):
-        print(f"{i:3}: {num:10}")
-    print(f"Всего: {len(numbers)} чисел")
-
-def program1():
-    """Программа 1: Удалить все нулевые элементы за один проход"""
-    print("="*50)
-    print("ПРОГРАММА 1: Удаление нулевых элементов")
-    print("="*50)
-    
-    filename = input("Введите имя файла: ").strip()
-    if not filename:
-        filename = "data1.bin"
-    
-    # Ввод чисел
-    initial_numbers = write_numbers_to_file(filename)
-    if not initial_numbers:
-        print("Файл пуст, операция не требуется")
-        return
-    
-    # Удаление нулевых элементов за один проход
-    # Считываем исходный файл и записываем только ненулевые элементы во временный файл
-    temp_file = "temp.bin"
-    
-    count_removed = 0
-    with open(filename, 'rb') as src, open(temp_file, 'wb') as dst:
-        while True:
-            data = src.read(4)
-            if not data:
-                break
+    try:
+        with open(filename, 'rb') as f:
+            count = 0
             
-            num = struct.unpack('i', data)[0]
-            if num != 0:  # Сохраняем только ненулевые
-                dst.write(data)
+            print("Элементы файла:")
+            while True:
+                # Чтение по одному числу (4 байта)
+                data = f.read(4)
+                if not data:
+                    break
+                
+                # Распаковка 32-битного целого числа
+                num = struct.unpack('i', data)[0]
+                print(f"  [{count:3d}] = {num:6d}")
+                count += 1
+            
+            if count == 0:
+                print("Файл пуст.")
             else:
-                count_removed += 1
-    
-    # Заменяем исходный файл временным
-    os.replace(temp_file, filename)
-    
-    # Чтение и вывод результата
-    result_numbers = read_numbers_from_file(filename)
-    
-    print(f"\nУдалено нулевых элементов: {count_removed}")
-    print_numbers(initial_numbers, "Исходные числа")
-    print_numbers(result_numbers, "Результат после удаления нулей")
+                print(f"\nВсего элементов: {count}")
+            
+            return count
+    except Exception as e:
+        print(f"Ошибка при чтении файла: {e}")
+        return 0
 
-def program2():
-    """Программа 2: После каждого числа, кратного трём, добавить его удвоенное значение"""
-    print("="*50)
-    print("ПРОГРАММА 2: Добавление удвоенных значений после чисел, кратных трём")
-    print("="*50)
+def count_zeros_in_file(filename):
+    """Подсчет нулевых элементов в файле без загрузки в память."""
+    if not os.path.exists(filename):
+        return 0
     
-    filename = input("Введите имя файла: ").strip()
-    if not filename:
-        filename = "data2.bin"
+    zero_count = 0
+    try:
+        with open(filename, 'rb') as f:
+            while True:
+                data = f.read(4)
+                if not data:
+                    break
+                
+                num = struct.unpack('i', data)[0]
+                if num == 0:
+                    zero_count += 1
+    except:
+        pass
     
-    # Ввод чисел
-    initial_numbers = write_numbers_to_file(filename)
-    if not initial_numbers:
-        print("Файл пуст, операция не требуется")
+    return zero_count
+
+def count_multiples_of_three_in_file(filename):
+    """Подсчет элементов, кратных 3, в файле без загрузки в память."""
+    if not os.path.exists(filename):
+        return 0
+    
+    count = 0
+    try:
+        with open(filename, 'rb') as f:
+            while True:
+                data = f.read(4)
+                if not data:
+                    break
+                
+                num = struct.unpack('i', data)[0]
+                if num % 3 == 0:
+                    count += 1
+    except:
+        pass
+    
+    return count
+
+def task1_delete_zeros(filename):
+    """
+    ЗАДАНИЕ 1: Удалить все нулевые элементы за один проход по файлу.
+    Не хранит файл в памяти, работает поэлементно.
+    """
+    print("\n" + "="*60)
+    print("ЗАДАНИЕ 1: Удаление всех нулевых элементов")
+    print("="*60)
+    
+    # Проверяем, есть ли данные в файле
+    if not os.path.exists(filename):
+        print(f"Файл '{filename}' не существует. Требуется ввод данных.")
+        if not input_numbers_to_file(filename, require_input=True):
+            return
+    else:
+        # Проверяем, не пустой ли файл
+        with open(filename, 'rb') as f:
+            if f.read(1):  # Проверяем, есть ли хоть один байт
+                f.seek(0)
+                # Файл не пустой, предлагаем использовать существующие данные
+                if not input_numbers_to_file(filename, require_input=False):
+                    return
+            else:
+                # Файл пустой, запрашиваем ввод
+                print("Файл существует, но пуст. Требуется ввод данных.")
+                if not input_numbers_to_file(filename, require_input=True):
+                    return
+    
+    # Шаг 1: Показ исходных данных
+    print("\n" + "-"*40)
+    print("ИСХОДНЫЕ ДАННЫЕ:")
+    print("-"*40)
+    original_count = print_file_contents(filename, "До удаления нулей")
+    
+    if original_count == 0:
+        print("Файл пуст. Нет данных для обработки.")
         return
     
-    # Первый проход: подсчет количества чисел, кратных трём
-    count_multiples = 0
-    with open(filename, 'rb') as f:
-        while True:
-            data = f.read(4)
-            if not data:
-                break
-            num = struct.unpack('i', data)[0]
-            if num != 0 and num % 3 == 0:  # Ноль не считается кратным трём
-                count_multiples += 1
+    # Подсчет нулей в исходных данных (без загрузки в память)
+    zero_count = count_zeros_in_file(filename)
+    print(f"Найдено нулевых элементов: {zero_count}")
     
-    # Второй проход: создание нового файла с добавлением удвоенных значений
-    temp_file = "temp.bin"
-    
-    with open(filename, 'rb') as src, open(temp_file, 'wb') as dst:
-        while True:
-            data = src.read(4)
-            if not data:
-                break
-            
-            num = struct.unpack('i', data)[0]
-            # Записываем исходное число
-            dst.write(data)
-            
-            # Если число кратно трём и не равно 0, добавляем его удвоенное значение
-            if num != 0 and num % 3 == 0:
-                doubled = num * 2
-                dst.write(struct.pack('i', doubled))
-    
-    # Заменяем исходный файл временным
-    os.replace(temp_file, filename)
-    
-    # Чтение и вывод результата
-    result_numbers = read_numbers_from_file(filename)
-    
-    print(f"\nДобавлено удвоенных значений: {count_multiples}")
-    print_numbers(initial_numbers, "Исходные числа")
-    print_numbers(result_numbers, "Результат после добавления")
-
-def program3():
-    """Программа 3: Сортировка пузырьком с флагом"""
-    print("="*50)
-    print("ПРОГРАММА 3: Сортировка пузырьком с флагом")
-    print("="*50)
-    
-    filename = input("Введите имя файла: ").strip()
-    if not filename:
-        filename = "data3.bin"
-    
-    # Ввод чисел
-    initial_numbers = write_numbers_to_file(filename)
-    if not initial_numbers:
-        print("Файл пуст, сортировка не требуется")
+    if zero_count == 0:
+        print("\n✓ Нулевых элементов не найдено. Файл не изменен.")
         return
     
-    # Считываем числа из файла в память для сортировки
-    # (это необходимо для реализации алгоритма пузырька)
-    numbers = read_numbers_from_file(filename)
+    # Шаг 2: Удаление нулевых элементов (один проход, без загрузки в память)
+    temp_filename = filename + ".tmp"
+    deleted_count = 0
+    kept_count = 0
     
-    # Сортировка пузырьком с флагом
-    n = len(numbers)
-    swapped = True
-    passes = 0
-    
-    while swapped:
-        swapped = False
-        passes += 1
+    try:
+        with open(filename, 'rb') as src, open(temp_filename, 'wb') as dst:
+            while True:
+                data = src.read(4)
+                if not data:
+                    break
+                
+                num = struct.unpack('i', data)[0]
+                
+                # Если число не равно нулю - записываем в новый файл
+                if num != 0:
+                    dst.write(data)
+                    kept_count += 1
+                else:
+                    deleted_count += 1
         
-        for i in range(n - 1):
-            if numbers[i] > numbers[i + 1]:
-                # Обмен элементов
-                numbers[i], numbers[i + 1] = numbers[i + 1], numbers[i]
-                swapped = True
+        # Заменяем исходный файл временным
+        os.replace(temp_filename, filename)
         
-        # Оптимизация: уменьшаем диапазон прохода,
-        # так как последний элемент уже на своём месте
-        n -= 1
+        print(f"\n✓ Удалено нулевых элементов: {deleted_count}")
+        print(f"✓ Оставлено элементов: {kept_count}")
+        
+        # Шаг 3: Показ результата
+        print("\n" + "-"*40)
+        print("РЕЗУЛЬТАТ:")
+        print("-"*40)
+        print_file_contents(filename, "После удаления нулей")
+        
+    except Exception as e:
+        print(f"✗ Ошибка при обработке файла: {e}")
+        if os.path.exists(temp_filename):
+            os.remove(temp_filename)
+
+def task2_insert_doubled_after_multiples_of_three(filename):
+    """
+    ЗАДАНИЕ 2: После каждого числа, кратного трём, добавить его удвоенное значение.
+    Не хранит весь файл в памяти, работает поэлементно с временным файлом.
+    """
+    print("\n" + "="*60)
+    print("ЗАДАНИЕ 2: Вставка удвоенных значений после чисел, кратных трём")
+    print("="*60)
     
-    # Записываем отсортированные числа обратно в файл
-    with open(filename, 'wb') as f:
-        for num in numbers:
-            f.write(struct.pack('i', num))
+    # Проверяем, есть ли данные в файле
+    if not os.path.exists(filename):
+        print(f"Файл '{filename}' не существует. Требуется ввод данных.")
+        if not input_numbers_to_file(filename, require_input=True):
+            return
+    else:
+        # Проверяем, не пустой ли файл
+        with open(filename, 'rb') as f:
+            if f.read(1):  # Проверяем, есть ли хоть один байт
+                f.seek(0)
+                # Файл не пустой, предлагаем использовать существующие данные
+                if not input_numbers_to_file(filename, require_input=False):
+                    return
+            else:
+                # Файл пустой, запрашиваем ввод
+                print("Файл существует, но пуст. Требуется ввод данных.")
+                if not input_numbers_to_file(filename, require_input=True):
+                    return
     
-    print(f"\nСортировка завершена за {passes} проходов")
-    print_numbers(initial_numbers, "Исходные числа (несортированные)")
-    print_numbers(numbers, "Результат после сортировки")
+    # Шаг 1: Показ исходных данных
+    print("\n" + "-"*40)
+    print("ИСХОДНЫЕ ДАННЫЕ:")
+    print("-"*40)
+    original_count = print_file_contents(filename, "До вставки")
+    
+    if original_count == 0:
+        print("Файл пуст. Нет данных для обработки.")
+        return
+    
+    # Подсчет чисел, кратных трём (без загрузки в память)
+    multiples_count = count_multiples_of_three_in_file(filename)
+    print(f"Найдено чисел, кратных трём: {multiples_count}")
+    
+    if multiples_count == 0:
+        print("\n✓ Чисел, кратных трём, не найдено. Файл не изменен.")
+        return
+    
+    # Шаг 2: Вставка удвоенных значений (два прохода, без загрузки всего файла в память)
+    # Первый проход: чтение исходного файла и запись во временный с вставками
+    temp_filename = filename + ".tmp"
+    inserted_count = 0
+    
+    try:
+        with open(filename, 'rb') as src, open(temp_filename, 'wb') as dst:
+            while True:
+                data = src.read(4)
+                if not data:
+                    break
+                
+                num = struct.unpack('i', data)[0]
+                
+                # Записываем текущий элемент
+                dst.write(data)
+                
+                # Если число кратно трём, добавляем его удвоенное значение
+                if num % 3 == 0:
+                    doubled = num * 2
+                    dst.write(struct.pack('i', doubled))
+                    inserted_count += 1
+        
+        # Заменяем исходный файл временным
+        os.replace(temp_filename, filename)
+        
+        print(f"\n✓ Вставлено удвоенных значений: {inserted_count}")
+        print(f"✓ Исходный размер: {original_count} элементов")
+        print(f"✓ Новый размер: {original_count + inserted_count} элементов")
+        
+        # Шаг 3: Показ результата
+        print("\n" + "-"*40)
+        print("РЕЗУЛЬТАТ:")
+        print("-"*40)
+        print_file_contents(filename, "После вставки удвоенных значений")
+        
+    except Exception as e:
+        print(f"✗ Ошибка при обработке файла: {e}")
+        if os.path.exists(temp_filename):
+            os.remove(temp_filename)
+
+def task3_bubble_sort(filename):
+    """
+    ЗАДАНИЕ 3: Сортировка файла методом пузырька (из л/р 11).
+    Не хранит файл в памяти, работает с прямым доступом.
+    """
+    print("\n" + "="*60)
+    print("ЗАДАНИЕ 3: Сортировка файла методом пузырька")
+    print("="*60)
+    
+    # Проверяем, есть ли данные в файле
+    if not os.path.exists(filename):
+        print(f"Файл '{filename}' не существует. Требуется ввод данных.")
+        if not input_numbers_to_file(filename, require_input=True):
+            return
+    else:
+        # Проверяем, не пустой ли файл
+        with open(filename, 'rb') as f:
+            if f.read(1):  # Проверяем, есть ли хоть один байт
+                f.seek(0)
+                # Файл не пустой, предлагаем использовать существующие данные
+                if not input_numbers_to_file(filename, require_input=False):
+                    return
+            else:
+                # Файл пустой, запрашиваем ввод
+                print("Файл существует, но пуст. Требуется ввод данных.")
+                if not input_numbers_to_file(filename, require_input=True):
+                    return
+    
+    # Шаг 1: Показ исходных данных
+    print("\n" + "-"*40)
+    print("ИСХОДНЫЕ ДАННЫЕ:")
+    print("-"*40)
+    original_count = print_file_contents(filename, "До сортировки")
+    
+    if original_count <= 1:
+        print("\n✓ Файл уже отсортирован (содержит 0 или 1 элемент).")
+        return
+    
+    # Шаг 2: Сортировка пузырьком (без загрузки файла в память)
+    print("\nНачата сортировка методом пузырька...")
+    
+    # Получаем размер файла в элементах
+    file_size = os.path.getsize(filename)
+    element_count = file_size // 4
+    
+    try:
+        # Внешний цикл пузырьковой сортировки
+        for i in range(element_count - 1):
+            swapped = False
+            
+            # Открываем файл для чтения и записи
+            with open(filename, 'r+b') as f:
+                # Внутренний цикл - проход по файлу
+                for j in range(element_count - i - 1):
+                    # Позиционируемся на текущий элемент
+                    f.seek(j * 4)
+                    data1 = f.read(4)
+                    num1 = struct.unpack('i', data1)[0]
+                    
+                    # Читаем следующий элемент
+                    data2 = f.read(4)
+                    num2 = struct.unpack('i', data2)[0]
+                    
+                    # Если нужно, меняем местами
+                    if num1 > num2:
+                        # Возвращаемся назад и записываем в обратном порядке
+                        f.seek(j * 4)
+                        f.write(data2)
+                        f.write(data1)
+                        swapped = True
+            
+            # Оптимизация: если не было перестановок, массив отсортирован
+            if not swapped:
+                print(f"Сортировка завершена досрочно на итерации {i+1}")
+                break
+            
+            # Вывод прогресса для больших файлов
+            if element_count > 20 and (i + 1) % 5 == 0:
+                print(f"  Прогресс: итерация {i + 1}/{element_count - 1}")
+        
+        print("✓ Сортировка завершена успешно!")
+        
+        # Шаг 3: Показ результата
+        print("\n" + "-"*40)
+        print("РЕЗУЛЬТАТ:")
+        print("-"*40)
+        print_file_contents(filename, "После сортировки")
+        
+    except Exception as e:
+        print(f"✗ Ошибка при сортировке: {e}")
 
 def main():
-    """Главное меню"""
+    """Главная функция программы"""
+    filename = "binary_numbers.bin"
+    
+    print("\n" + "="*60)
+    print("Лабораторная работа №15 'Бинарные файлы'")
+    print("="*60)
+    print("Варианты:")
+    print("  1. Удалить все нулевые элементы")
+    print("  2. После каждого числа, кратного трём, добавить его удвоенное значение")
+    print("  3. Сортировка методом пузырька (из л/р 11)")
+    print("="*60)
+    print(f"Рабочий файл: {filename}")
+    print("="*60)
+    
+    # Проверяем, существует ли файл с данными
+    if os.path.exists(filename):
+        try:
+            with open(filename, 'rb') as f:
+                if f.read(1):
+                    f.seek(0)
+                    print(f"\nФайл '{filename}' уже существует и содержит данные.")
+                    print("При выполнении заданий будет предложено использовать существующие данные.")
+        except:
+            pass
+    
+    # Создаем тестовый файл для демонстрации (только если файл не существует)
+    if not os.path.exists(filename):
+        demo_numbers = [3, 0, 7, -6, 0, 12, 9, 0, -3, 15]
+        print("\nДля тестирования можно использовать демонстрационные данные:")
+        print(f"  {demo_numbers}")
+        print("\nВведите эти числа при запросе ввода данных.")
+    
+    print("\nОСОБЕННОСТИ РЕАЛИЗАЦИИ:")
+    print("  • Файл НИКОГДА не загружается целиком в память")
+    print("  • Обработка выполняется ПОЭЛЕМЕНТНО")
+    print("  • Используются временные файлы для модификаций")
+    print("  • Если файл уже содержит данные, можно использовать их")
+    print("="*60)
+    
     while True:
-        print("\n" + "="*50)
-        print("РАБОТА С БИНАРНЫМИ ФАЙЛАМИ ЦЕЛЫХ ЧИСЕЛ")
-        print("="*50)
-        print("1. Удалить все нулевые элементы (за один проход)")
-        print("2. Добавить удвоенное значение после чисел, кратных трём")
-        print("3. Сортировка пузырьком с флагом")
-        print("0. Выход")
-        print("="*50)
+        print_menu()
         
-        choice = input("Выберите программу (0-3): ").strip()
-        
-        if choice == '0':
-            print("Выход из программы...")
+        try:
+            choice = input("\nВыберите задание (1-5): ").strip()
+            
+            if choice == '1':
+                task1_delete_zeros(filename)
+            elif choice == '2':
+                task2_insert_doubled_after_multiples_of_three(filename)
+            elif choice == '3':
+                task3_bubble_sort(filename)
+            elif choice == '4':
+                count = print_file_contents(filename, "Текущее содержимое файла")
+                if count == 0:
+                    print("\nФайл пуст или не существует.")
+            elif choice == '5':
+                print("\n" + "="*60)
+                print("Выход из программы. До свидания!")
+                print("="*60)
+                break
+            else:
+                print("Ошибка: выберите число от 1 до 5!")
+                
+        except KeyboardInterrupt:
+            print("\n\nПрограмма прервана пользователем.")
             break
-        elif choice == '1':
-            try:
-                program1()
-            except Exception as e:
-                print(f"Ошибка в программе 1: {e}")
-        elif choice == '2':
-            try:
-                program2()
-            except Exception as e:
-                print(f"Ошибка в программе 2: {e}")
-        elif choice == '3':
-            try:
-                program3()
-            except Exception as e:
-                print(f"Ошибка в программе 3: {e}")
-        else:
-            print("Неверный выбор!")
-        
-        input("\nНажмите Enter для продолжения...")
+        except Exception as e:
+            print(f"\nНеожиданная ошибка: {e}")
 
 if __name__ == "__main__":
     main()
